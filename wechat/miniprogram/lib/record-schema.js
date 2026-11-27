@@ -9,12 +9,26 @@ function point(value){
 }
 function review(value){
  if(!value)return null;
- const typed=text(value.targetName,40);
- const fish=profiles.find(p=>p.domestic&&(typed?p.name===typed:p.id===value.targetId)),targetName=typed||(fish&&fish.name)||'';
- const hooked=typeof value.hooked==='boolean'?value.hooked:Number(value.caught)>0;
- const caught=value.caught===null?null:value.caught;
- if(!targetName||!Number.isInteger(value.minutes)||value.minutes<1||value.minutes>1440||!['yes','no','unknown'].includes(value.contact)||(caught!==null&&(!Number.isInteger(caught)||caught<0||caught>999))||hooked&&value.contact!=='yes'||!hooked&&caught!==0||hooked&&caught===0||!text(value.bait,80))return null;
- return {targetId:fish?fish.id:'',targetName,fishType:text(value.fishType,40),minutes:value.minutes,contact:value.contact,hooked,caught,bait:text(value.bait,80),note:text(value.note,300)};
+ const typed=text(value.targetName,40),fish=profiles.find(p=>p.domestic&&(typed?p.name===typed:p.id===value.targetId));
+ if(value.targetId&&!typed&&!fish)return null;
+ const minutes=value.minutes===undefined||value.minutes===null||value.minutes===''?null:value.minutes;
+ const hooked=typeof value.hooked==='boolean'?value.hooked:Number.isInteger(value.caught)?value.caught>0:null;
+ const caught=value.caught===undefined||value.caught===null||value.caught===''?null:value.caught;
+ const contact=value.contact||'unknown';
+ if(minutes!==null&&(!Number.isFinite(minutes)||minutes<=0||minutes>1440)||!['yes','no','unknown'].includes(contact)||caught!==null&&(!Number.isInteger(caught)||caught<0||caught>999)||hooked===true&&contact==='no'||hooked===false&&caught>0||hooked===true&&caught===0)return null;
+ return {targetId:fish?fish.id:'',targetName:typed||(fish&&fish.name)||'',fishType:text(value.fishType,40),minutes,contact,hooked,caught,bait:text(value.bait,80),note:text(value.note,300)};
+}
+function validDate(value){return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;}
+function photos(value){
+ if(value===undefined)return [];
+ if(!Array.isArray(value)||value.length>3)return null;
+ const result=[];
+ for(const photo of value){
+  if(!photo||typeof photo.data!=='string'||photo.data.length>262144||photo.data.length<16||photo.data.length%4||!(/^[A-Za-z0-9+/]*={0,2}$/).test(photo.data))return null;
+  const extension=photo.data.startsWith('/9j/')?'jpg':photo.data.startsWith('iVBORw0KGgo')?'png':null;
+  if(!extension)return null;result.push({data:photo.data,extension});
+ }
+ return result;
 }
 function weather(value){
  if(!value||!['forecast','manual','unavailable'].includes(value.source))return null;
@@ -24,4 +38,4 @@ function snapshot(value){
  if(!value||!text(value.fish,40)||!Number.isInteger(value.score)||value.score<0||value.score>85)return null;
  return {fish:text(value.fish,40),score:value.score,window:text(value.window,80),bait:text(value.bait,120),confirmed:value.confirmed===true,weatherAt:text(value.weatherAt,40),version:'weather-0.4',weatherSummary:text(value.weatherSummary,160)};
 }
-module.exports={point,review,snapshot,weather};
+module.exports={point,review,snapshot,weather,validDate,photos};

@@ -3,10 +3,10 @@ const A=require('../../lib/account');
 const D=require('../../lib/decision'),schema=require('../../lib/record-schema'),profiles=require('../../lib/fish-profiles');
 const hooks=['未选择','有中鱼','未中鱼'],contacts=['未确认鱼口','有口','无口（空军也请记录）'],contactKeys=['unknown','yes','no'];
 function decorate(plans){return plans.map(p=>{
- const choices=profiles.filter(f=>f.domestic&&f.habitat===p.place.type);
+ const choices=profiles.filter(f=>f.domestic&&(!p.place||f.habitat===p.place.type));
  const review=p.review||{};
- return {...p,reviewOpen:false,reviewChoices:choices.map(f=>f.id),reviewNames:['请选择目标鱼',...choices.map(f=>f.name)],
- reviewDraft:{hookIndex:review.hooked||review.caught>0?1:review.contact?2:0,targetName:review.targetName||'',fishType:review.fishType||'',targetIndex:review.targetId?choices.findIndex(f=>f.id===review.targetId)+1:0,minutes:review.minutes||'',contactIndex:Math.max(0,contactKeys.indexOf(review.contact)),caught:review.caught===undefined||review.caught===null?'':String(review.caught),bait:review.bait||'',note:review.note||''}};
+ return {...p,displayName:p.name||(p.place&&p.place.name)||'未填钓点',future:p.date>new Date(Date.now()+8*3600000).toISOString().slice(0,10)||p.entryType==='plan',duration:Number.isFinite(review.minutes)?Math.round(review.minutes/60*100)/100:'未填',reviewOpen:false,reviewChoices:choices.map(f=>f.id),reviewNames:['请选择目标鱼',...choices.map(f=>f.name)],
+ reviewDraft:{hookIndex:review.hooked||review.caught>0?1:review.contact?2:0,targetName:review.targetName||'',fishType:review.fishType||'',targetIndex:review.targetId?choices.findIndex(f=>f.id===review.targetId)+1:0,hours:Number.isFinite(review.minutes)?Math.round(review.minutes/60*100)/100:'',contactIndex:Math.max(0,contactKeys.indexOf(review.contact)),caught:review.caught===undefined||review.caught===null?'':String(review.caught),bait:review.bait||'',note:review.note||''}};
 });}
 
 
@@ -80,17 +80,17 @@ Page({
   });
  },
  toggleReview(e){const id=e.currentTarget.dataset.id;this.setData({plans:this.data.plans.map(p=>p.id===id?{...p,reviewOpen:!p.reviewOpen}:p)});},
- reviewInput(e){const {id,field}=e.currentTarget.dataset;if(!['targetName','fishType','targetIndex','hookIndex','minutes','contactIndex','caught','bait','note'].includes(field))return;this.setData({plans:this.data.plans.map(p=>p.id===id?{...p,reviewDraft:{...p.reviewDraft,[field]:e.detail.value,...(field==='targetIndex'?{targetName:''}:{})}}:p)});},
+ reviewInput(e){const {id,field}=e.currentTarget.dataset;if(!['targetName','fishType','targetIndex','hookIndex','hours','contactIndex','caught','bait','note'].includes(field))return;this.setData({plans:this.data.plans.map(p=>p.id===id?{...p,reviewDraft:{...p.reviewDraft,[field]:e.detail.value,...(field==='targetIndex'?{targetName:''}:{})}}:p)});},
  saveReview(e){
   const id=e.currentTarget.dataset.id,p=this.data.plans.find(p=>p.id===id);if(!p)return;
   const d=p.reviewDraft;
-  const value=schema.review({targetName:d.targetName,fishType:d.fishType,targetId:p.reviewChoices[Number(d.targetIndex)-1],minutes:String(d.minutes).trim()?Number(d.minutes):NaN,contact:contactKeys[Number(d.contactIndex)],hooked:Number(d.hookIndex)>0?Number(d.hookIndex)===1:Number(d.caught)>0,caught:String(d.caught).trim()?Number(d.caught):Number(d.hookIndex)===1?null:Number(d.hookIndex)===2?0:NaN,bait:d.bait,note:d.note});
-  if(!value)return wx.showToast({title:'请填目标鱼、时长、鱼口、中鱼及拟饵；中鱼应选有口',icon:'none'});
+  const value=schema.review({targetName:d.targetName,fishType:d.fishType,targetId:p.reviewChoices[Number(d.targetIndex)-1],minutes:String(d.hours).trim()?Math.round(Number(d.hours)*60*100)/100:null,contact:contactKeys[Number(d.contactIndex)],hooked:Number(d.hookIndex)>0?Number(d.hookIndex)===1:String(d.caught).trim()?Number(d.caught)>0:null,caught:String(d.caught).trim()?Number(d.caught):Number(d.hookIndex)===1?null:Number(d.hookIndex)===2?0:null,bait:d.bait,note:d.note});
+  if(!value)return wx.showToast({title:'请检查已填内容，时长应在0–24小时内，中鱼与无口不能同时选择',icon:'none'});
   return this.run(async()=>{
    let review={...value,completedAt:new Date().toISOString()};
    if(this.data.signedIn)review=(await A.request('plans','review',{id,record:value})).review;
-   else if(!S.write('wx-lc-plans',S.plans().map(p=>p.id===id?{...p,review}:p)))return;
-   this.setPlans(this.data.plans.map(p=>p.id===id?{...p,review}:p));
+   else if(!S.write('wx-lc-plans',S.plans().map(p=>p.id===id?{...p,review,entryType:p.date<=S.dateKeys()[0]?'log':'plan'}:p)))return;
+   this.setPlans(this.data.plans.map(p=>p.id===id?{...p,review,entryType:p.date<=S.dateKeys()[0]?'log':'plan'}:p));
    wx.showToast({title:'复盘已保存'});
   });
  },
@@ -99,8 +99,8 @@ Page({
   wx.showModal({title:'移除出钓计划',content:signedIn?'这条计划会从微信账号中删除。':'这条计划会从本机删除。',success:r=>{
    if(!r.confirm||signedIn!==this.data.signedIn)return;
    this.run(async()=>{
-    if(signedIn)await A.request('plans','remove',{id});
-    else if(!S.write('wx-lc-plans',S.plans().filter(v=>v.id!==id)))return;
+    if(signedIn){await A.request('plans','remove',{id});require('../../lib/catch-photos').removeCached(id);}
+    else{const old=S.plans().find(p=>p.id===id);if(!S.write('wx-lc-plans',S.plans().filter(v=>v.id!==id)))return;require('../../lib/catch-photos').removeLocal(old&&old.photos);}
     this.setPlans(this.data.plans.filter(v=>v.id!==id));
    });
   }});
@@ -108,7 +108,16 @@ Page({
  weather(e){
   const p=this.data.plans.find(v=>v.id===e.currentTarget.dataset.id);
   if(!p)return;
+  if(!S.valid(p.place))return wx.showToast({title:'这条记录未填写地点',icon:'none'});
   S.choose(p.place);S.setDate(p.date);wx.switchTab({url:'/pages/home/index'});
+ },
+ async photos(e){
+  const id=e.currentTarget.dataset.id,p=this.data.plans.find(p=>p.id===id);if(!p)return;
+  return this.run(async()=>{
+   const photos=this.data.signedIn?(await A.request('plans','photos',{id})).photos:(S.plans().find(p=>p.id===id)||{}).photos||[];
+   const urls=await require('../../lib/catch-photos').materialize(id,photos);
+   if(urls.length)wx.previewImage({current:urls[0],urls});else wx.showToast({title:'暂无鱼获图片',icon:'none'});
+  });
  },
  record(){wx.navigateTo({url:'/pages/record/index'});},
  points(){wx.navigateTo({url:'/pages/points/index'});},

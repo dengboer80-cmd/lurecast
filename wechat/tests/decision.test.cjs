@@ -72,8 +72,8 @@ test('guest point edits roundtrip species and guest reviews persist without chan
  S.state.place=place;S.state.date=S.dateKeys()[0];S.addPlan({fish:'鳜',score:70});await p.onShow();
  const plan=p.data.plans[0],targetIndex=plan.reviewChoices.indexOf('mandarin')+1;
  const input=(field,value)=>p.reviewInput({currentTarget:{dataset:{id:plan.id,field}},detail:{value}});
- input('targetIndex',targetIndex);input('minutes','60');input('contactIndex',2);input('caught','');input('bait','米诺');
- await p.saveReview({currentTarget:{dataset:{id:plan.id}}});assert.equal(p.data.stats.count,0); // blank isn't zero
+ input('targetIndex',targetIndex);input('hours','1');input('contactIndex',2);input('caught','');input('bait','米诺');
+ await p.saveReview({currentTarget:{dataset:{id:plan.id}}});assert.equal(p.data.stats.count,1); // optional blank count stays unknown, not zero
  input('caught','0');await p.saveReview({currentTarget:{dataset:{id:plan.id}}});
  assert.equal(p.data.stats.count,1);assert.equal(p.data.stats.hours,1);assert.equal(S.plans()[0].review.caught,0);assert.equal(S.plans()[0].time,'06:00');assert.equal(S.plans()[0].snapshot.fish,'鳜');
  await p.onShow();assert.equal(p.data.stats.count,1);
@@ -90,4 +90,18 @@ test('cloud independent trips accept custom fish and weather while allowing same
  assert.ok((await call({kind:'plans',operation:'review',id:list.items[0].id,record:{...review,minutes:60}},'b')).error);
  assert.ok((await call({kind:'plans',operation:'review',id:list.items[0].id,record:{...review,minutes:60}},'a')).ok);
  assert.ok((await call({kind:'plans',operation:'add',record:{...record,entryId:'invalid-id'}},'a')).error);
+});
+
+test('cloud date-only records and private photo retrieval work independently of optional trip fields',async()=>{
+ const db=database(),call=createRecords(db),fs=require('node:fs');
+ const date=new Date(Date.now()+8*3600000).toISOString().slice(0,10),record={entryId:'trip-date-only',date};
+ assert.ok((await call({kind:'plans',operation:'add',record},'a')).ok);
+ const saved=(await call({kind:'plans',operation:'list'},'a')).items[0];assert.equal(saved.place,null);assert.equal(saved.time,'');assert.equal(saved.review.minutes,null);assert.equal(saved.review.contact,'unknown');
+ const data=fs.readFileSync(require.resolve('../miniprogram/assets/fish/fish-0.jpg')).toString('base64');
+ assert.ok((await call({kind:'plans',operation:'add',record:{...record,entryId:'trip-with-photos',photos:[{data}]}},'a')).ok);
+ const list=(await call({kind:'plans',operation:'list'},'a')).items;assert.ok(list.every(p=>!('photos' in p)));assert.equal(list.find(p=>p.id==='trip-with-photos').photoCount,1);
+ assert.ok((await call({kind:'plans',operation:'photos',id:'trip-with-photos'},'b')).error);
+ assert.equal((await call({kind:'plans',operation:'photos',id:'trip-with-photos'},'a')).photos[0].data,data);
+ assert.ok((await call({kind:'plans',operation:'add',record:{...record,entryId:'trip-invalid-date',date:'2026-02-30'}},'a')).error);
+ await call({kind:'plans',operation:'remove',id:'trip-with-photos'},'a');assert.ok((await call({kind:'plans',operation:'photos',id:'trip-with-photos'},'a')).error);
 });
