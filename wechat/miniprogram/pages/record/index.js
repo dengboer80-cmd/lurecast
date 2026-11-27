@@ -19,7 +19,7 @@ Page({
  },
  onUnload(){this._request++;},
  choices(){this._fish=profiles.filter(p=>p.domestic&&(!this.data.place||p.habitat===this.data.place.type));this.setData({fishNames:['请选择或直接自填',...this._fish.map(p=>p.name)]});},
- locations(){wx.navigateTo({url:'/pages/locations/index?pick=1'});},
+ locations(){S.state.locationDraft=this.data.place||S.state.place;wx.navigateTo({url:'/pages/locations/index?pick=1'});},
  points(){wx.navigateTo({url:'/pages/points/index?pick=1'});},
  input(e){const field=e.currentTarget.dataset.field;if(['name','targetName','fishType','hours','bait','note','observed'].includes(field))this.setData({[field]:e.detail.value});},
  target(e){this.setData({targetIndex:Number(e.detail.value),targetName:''});},

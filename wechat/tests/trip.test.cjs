@@ -55,3 +55,10 @@ test('photo selection compresses images, persists guest files, and validates siz
  assert.equal(schema.photos([{data:'not-image'}]),null);assert.equal(schema.photos(Array(4).fill({data})),null);assert.equal(schema.photos([{data:'/9j/'+ 'A'.repeat(262144)}]),null);
  P.removeLocal(paths.map(path=>({path})));assert.equal(files.size,0);assert.equal(S.plans().length,0);
 });
+
+test('record location search requires map confirmation; high-accuracy GPS is previewed and tagged rather than silently saved',()=>{
+ const {p,S}=setup('pages/locations');p.onLoad({pick:'1'});let gpsOptions,back=0;wx.navigateBack=()=>back++;wx.showModal=({success})=>success({confirm:true});wx.pageScrollTo=()=>{};
+ p.setData({results:[{name:'杭州',lat:30.2741,lng:120.1551,locationSource:'search'}]});p.choose({currentTarget:{dataset:{index:0}}});assert.equal(S.state.pickedPlace,undefined);assert.equal(p.data.mapPicked,false);assert.equal(back,0);
+ wx.getLocation=options=>{gpsOptions=options;options.success({latitude:30.2718,longitude:120.1598,accuracy:25});};p.locate();assert.equal(gpsOptions.type,'gcj02');assert.equal(gpsOptions.isHighAccuracy,true);assert.match(p.data.mapHint,/25米/);assert.equal(S.state.pickedPlace,undefined);
+ p.mapTap({detail:{latitude:30.2719,longitude:120.1599}});p.confirmMap();assert.equal(S.state.pickedPlace.mapLatitude,30.2719);assert.equal(S.state.pickedPlace.locationSource,'map');assert.equal(back,1);
+});

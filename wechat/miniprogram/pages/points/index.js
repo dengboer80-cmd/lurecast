@@ -6,7 +6,7 @@ const options=(type,ids=[])=>profiles.filter(p=>p.domestic&&p.habitat===type).ma
 Page({
  data:{items:[],name:'',location:null,customSpeciesText:'',lat:'',lng:'',typeIndex:0,types:['淡水','海水'],waterIndex:0,waters:D.waters,species:[],fishOptions:options('fresh'),editingId:'',editingOriginal:null,signedIn:false,busy:false,loadError:''},
  onLoad(query={}){this._returnPick=query.pick==='1';if(query.current){this._prefillCurrent=true;const p=S.state.place;this.setData({name:p.name,location:p,customSpeciesText:(p.customSpecies||[]).join('、'),lat:String(p.lat),lng:String(p.lng),typeIndex:p.type==='sea'?1:0,waterIndex:p.water||0,species:p.species||[],fishOptions:options(p.type,p.species)});}},
- locations(){wx.navigateTo({url:'/pages/locations/index?pick=1'});},
+ locations(){S.state.locationDraft=this.data.location||S.state.place;wx.navigateTo({url:'/pages/locations/index?pick=1'});},
  async onShow(){
   if(S.state.pickedPlace){const p=S.state.pickedPlace;delete S.state.pickedPlace;this.setData({location:p,lat:String(p.lat),lng:String(p.lng)});}
 
@@ -38,7 +38,7 @@ Page({
  save(){
   const {name,lat,lng,typeIndex,species,waterIndex,editingId}=this.data;
   if(!name.trim()||!lat.trim()||!lng.trim())return wx.showToast({title:'请填写名称并选择地点',icon:'none'});
-  const p={id:editingId||Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:name.trim().slice(0,60),lat:Number(lat),lng:Number(lng),type:typeIndex?'sea':'fresh',species,water:waterIndex,customSpecies:this.data.customSpeciesText.split(/[、,，;；\n]/).map(v=>v.trim()).filter(Boolean)};
+  const p={...this.data.location,id:editingId||Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:name.trim().slice(0,60),lat:Number(lat),lng:Number(lng),type:typeIndex?'sea':'fresh',species,water:waterIndex,customSpecies:this.data.customSpeciesText.split(/[、,，;；\n]/).map(v=>v.trim()).filter(Boolean)};
   if(!require('../../lib/record-schema').point(p))return wx.showToast({title:'请检查地点及自填鱼种（最多20种，每种40字）',icon:'none'});
   return this.run(async()=>{
    const items=editingId?this.data.items.map(v=>v.id===editingId?p:v):[...this.data.items,p];

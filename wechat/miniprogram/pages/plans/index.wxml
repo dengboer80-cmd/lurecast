@@ -53,7 +53,7 @@
  <view class="sub" wx:if="{{mapPhotoFailures}}">{{mapPhotoFailures}}处标点的图片暂未加载，记录已保留。<button bindtap="mapRetry">重新加载图片</button></view>
  <view class="sub" wx:if="{{mapError}}">{{mapError}}<button bindtap="mapRetry">重试地图</button></view>
  <view class="pager" wx:if="{{mapPages>1}}"><button disabled="{{mapPage===0}}" bindtap="mapPagePrevious">上一组</button><text>{{mapPage+1}}/{{mapPages}}</text><button disabled="{{mapPage+1>=mapPages}}" bindtap="mapPageNext">下一组</button></view>
- <view class="sub">点图片标点查看记录；同一位置的多次出钓合并显示，点击后可逐条选择。每页显示12处地点，未填写地点的记录不会生成虚假标点。搜索城市得到的位置可能仅到城市或区县级。</view>
+ <view class="sub">点图片标点查看记录；同一位置的多次出钓合并显示，点击后可逐条选择。每页显示12处地点，未填写地点的记录不会生成虚假标点。搜索城市得到的位置可能仅到城市或区县级，位置不准请点记录的“更换定位”，在地图中重新确认。</view>
  <scroll-view wx:if="{{mapGroupRecords.length>1}}" scroll-x class="map-record-options"><button wx:for="{{mapGroupRecords}}" wx:key="id" bindtap="mapRecordTap" data-id="{{item.id}}">{{item.date}} {{item.time}} · {{item.review.targetName||'未填目标鱼'}}</button></scroll-view>
  <view wx:if="{{mapSelected}}" class="card map-record-detail">
   <image wx:if="{{mapSelected.photo}}" class="map-detail-photo" src="{{mapSelected.photo}}" mode="aspectFill" bindtap="photos" data-id="{{mapSelected.id}}"/>

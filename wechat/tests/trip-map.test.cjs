@@ -26,3 +26,12 @@ test('map marker opens the matching record and a locator update retains record i
  p.setPlans(records);await p.mapMarkerTap({detail:{markerId:1}});assert.equal(p.data.mapSelected.id,'trip-first');assert.equal(p.data.mapGroupRecords.length,2);await p.mapRecordTap({currentTarget:{dataset:{id:'trip-second'}}});assert.equal(p.data.mapSelected.id,'trip-second');
  let written;S.plans=()=>records;S.write=(key,value)=>{written=value;return true;};await p.saveLocation('trip-second',{name:'尤溪',lat:26.17,lng:118.19,type:'fresh'});assert.equal(written[1].id,'trip-second');assert.equal(written[1].place.lat,26.17);assert.equal(written[0].place.lat,place.lat);
 });
+
+test('native map picks retain exact GCJ02 for display while roundtripping weather coordinates without double conversion',()=>{
+ const raw={latitude:30.2717787268833,longitude:120.159795257014},p=M.picked(raw.latitude,raw.longitude,'实际钓位','fresh');
+ const projected=M.gcj02(p);assert.ok(Math.abs(projected.latitude-raw.latitude)<1e-7);assert.ok(Math.abs(projected.longitude-raw.longitude)<1e-7);
+ assert.deepEqual(M.mapPoint(p),raw);assert.deepEqual(M.groups([{id:'one',date:'2026-11-27',place:p}]).map(g=>[g.latitude,g.longitude]),[[raw.latitude,raw.longitude]]);
+ const cleaned=require('../miniprogram/lib/record-schema').point({...p,accuracy:18});assert.equal(cleaned.mapLatitude,raw.latitude);assert.equal(cleaned.locationSource,'map');assert.equal(cleaned.accuracy,18);
+ const stale={...p,mapLatitude:50,mapLongitude:80};assert.notEqual(M.mapPoint(stale).latitude,50);
+ assert.deepEqual(M.wgs84FromMap(48.8566,2.3522),{lat:48.8566,lng:2.3522});
+});

@@ -5,7 +5,8 @@ function point(value){
  if(value.species!==undefined&&(!Array.isArray(value.species)||value.species.length>40||value.species.some(id=>!profiles.some(p=>p.id===id&&p.domestic&&p.habitat===value.type))))return null;
  if(value.water!==undefined&&(!Number.isInteger(value.water)||value.water<0||value.water>5))return null;
  if(value.customSpecies!==undefined&&(!Array.isArray(value.customSpecies)||value.customSpecies.length>20||value.customSpecies.some(v=>typeof v!=='string'||!v.trim()||v.length>40)))return null;
- return {customSpecies:[...new Set(value.customSpecies||[])],name:text(value.name,60),lat:value.lat,lng:value.lng,type:value.type,species:[...new Set(value.species||[])],water:value.water||0};
+ const precise=Number.isFinite(value.mapLatitude)&&Number.isFinite(value.mapLongitude)&&Math.abs(value.mapLatitude)<=90&&Math.abs(value.mapLongitude)<=180&&Math.abs(value.mapLatitude-value.lat)<.03&&Math.abs(value.mapLongitude-value.lng)<.03;
+ return {...(precise?{mapLatitude:value.mapLatitude,mapLongitude:value.mapLongitude}:{}),locationSource:['gps','map','search'].includes(value.locationSource)?value.locationSource:'unknown',...(Number.isFinite(value.accuracy)&&value.accuracy>=0?{accuracy:value.accuracy}:{}),customSpecies:[...new Set(value.customSpecies||[])],name:text(value.name,60),lat:value.lat,lng:value.lng,type:value.type,species:[...new Set(value.species||[])],water:value.water||0};
 }
 function review(value){
  if(!value)return null;

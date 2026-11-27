@@ -147,7 +147,7 @@ Page({
   try{const photo=await this.mapPhoto(record);if(run===this._mapRun&&this.data.mapSelected&&this.data.mapSelected.id===id)this.setData({mapSelected:{...record,photo,photoError:record.photoCount>0&&!photo}});}catch(_){if(run===this._mapRun&&this.data.mapSelected&&this.data.mapSelected.id===id)this.setData({mapSelected:{...record,photo:'',photoError:true}});}
  },
  mapOpenRecord(){const p=this.data.mapSelected,index=p&&this.data.plans.findIndex(v=>v.id===p.id);if(index>=0)wx.pageScrollTo({selector:'#trip-record-'+index,duration:250});},
- locateRecord(e){this._locatingId=e.currentTarget.dataset.id;delete S.state.pickedPlace;wx.navigateTo({url:'/pages/locations/index?pick=1'});},
+ locateRecord(e){this._locatingId=e.currentTarget.dataset.id;const p=this.data.plans.find(p=>p.id===this._locatingId);S.state.locationDraft=p&&p.place||S.state.place;delete S.state.pickedPlace;wx.navigateTo({url:'/pages/locations/index?pick=1'});},
  saveLocation(id,picked){return this.run(async()=>{
   const old=this.data.plans.find(p=>p.id===id);if(!old)return;
   const place=schema.point({...picked,name:old.name||(old.place&&old.place.name)||picked.name});if(!place)throw Error('请选择有效地点');

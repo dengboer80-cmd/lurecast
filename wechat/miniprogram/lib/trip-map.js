@@ -10,6 +10,19 @@ function gcj02(p){
  const rad=lat/180*pi,magic=1-.00669342162296594323*Math.sin(rad)**2,sqrt=Math.sqrt(magic);
  return {latitude:lat+a/((6378245*(1-.00669342162296594323))/(magic*sqrt)*pi)*180,longitude:lng+b/(6378245/sqrt*Math.cos(rad)*pi)*180};
 }
+function mapPoint(p){
+ if(Number.isFinite(p.mapLatitude)&&Number.isFinite(p.mapLongitude)&&Math.abs(p.mapLatitude-p.lat)<.03&&Math.abs(p.mapLongitude-p.lng)<.03)return {latitude:p.mapLatitude,longitude:p.mapLongitude};
+ return gcj02(p);
+}
+function wgs84FromMap(latitude,longitude){
+ let lat=latitude,lng=longitude;
+ for(let i=0;i<6;i++){const projected=gcj02({lat,lng});lat+=latitude-projected.latitude;lng+=longitude-projected.longitude;}
+ return {lat,lng};
+}
+function picked(latitude,longitude,name,type,source='map',accuracy=null){
+ if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180)throw Error('地图返回位置无效');
+ return {...wgs84FromMap(latitude,longitude),mapLatitude:latitude,mapLongitude:longitude,name:name||'自选钓位',type,locationSource:source,...(Number.isFinite(accuracy)&&accuracy>=0?{accuracy}:{})};
+}
 function groups(plans){
  const grouped=new Map();
  for(const p of [...plans].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.time||'').localeCompare(a.time||'')||a.id.localeCompare(b.id))){
@@ -19,7 +32,7 @@ function groups(plans){
  }
  return [...grouped.values()].map((g,index)=>{
   const photo=g.records.find(p=>p.photoCount>0||p.photos&&p.photos.length),first=g.records[0];
-  return {...g,id:index+1,...gcj02(g.place),name:first.name||g.place.name||'出钓地点',count:g.records.length,photoId:photo&&photo.id,photo:'',photoError:false};
+  return {...g,id:index+1,...mapPoint(g.place),name:first.name||g.place.name||'出钓地点',count:g.records.length,photoId:photo&&photo.id,photo:'',photoError:false};
  });
 }
 function page(plans,pageIndex=0,size=12){
@@ -29,4 +42,4 @@ function page(plans,pageIndex=0,size=12){
  points:visible.map(g=>({latitude:g.latitude,longitude:g.longitude}))};
 }
 function markers(groups){return groups.map(g=>({id:g.id,latitude:g.latitude,longitude:g.longitude,iconPath:'/assets/map-pin.png',width:18,height:25,anchor:{x:.5,y:1},customCallout:{display:'ALWAYS',anchorY:0},zIndex:g.id}));}
-module.exports={valid,gcj02,groups,page,markers};
+module.exports={valid,gcj02,mapPoint,wgs84FromMap,picked,groups,page,markers};
