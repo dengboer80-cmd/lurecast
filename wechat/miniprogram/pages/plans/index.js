@@ -1,21 +1,22 @@
 const S=require('../../lib/state');
 const A=require('../../lib/account');
+const M=require('../../lib/trip-map'),P=require('../../lib/catch-photos');
 const D=require('../../lib/decision'),schema=require('../../lib/record-schema'),profiles=require('../../lib/fish-profiles');
 const hooks=['未选择','有中鱼','未中鱼'],contacts=['未确认鱼口','有口','无口（空军也请记录）'],contactKeys=['unknown','yes','no'];
 function decorate(plans){return plans.map(p=>{
  const choices=profiles.filter(f=>f.domestic&&(!p.place||f.habitat===p.place.type));
  const review=p.review||{};
  return {...p,displayName:p.name||(p.place&&p.place.name)||'未填钓点',future:p.date>new Date(Date.now()+8*3600000).toISOString().slice(0,10)||p.entryType==='plan',duration:Number.isFinite(review.minutes)?Math.round(review.minutes/60*100)/100:'未填',reviewOpen:false,reviewChoices:choices.map(f=>f.id),reviewNames:['请选择目标鱼',...choices.map(f=>f.name)],
- reviewDraft:{hookIndex:review.hooked||review.caught>0?1:review.contact?2:0,targetName:review.targetName||'',fishType:review.fishType||'',targetIndex:review.targetId?choices.findIndex(f=>f.id===review.targetId)+1:0,hours:Number.isFinite(review.minutes)?Math.round(review.minutes/60*100)/100:'',contactIndex:Math.max(0,contactKeys.indexOf(review.contact)),caught:review.caught===undefined||review.caught===null?'':String(review.caught),bait:review.bait||'',note:review.note||''}};
+ reviewDraft:{hookIndex:review.hooked===true||review.caught>0?1:review.hooked===false||review.caught===0?2:0,targetName:review.targetName||'',fishType:review.fishType||'',targetIndex:review.targetId?choices.findIndex(f=>f.id===review.targetId)+1:0,hours:Number.isFinite(review.minutes)?Math.round(review.minutes/60*100)/100:'',contactIndex:Math.max(0,contactKeys.indexOf(review.contact)),caught:review.caught===undefined||review.caught===null?'':String(review.caught),bait:review.bait||'',note:review.note||''}};
 });}
 
 
 Page({
- data:{contacts,hooks,stats:D.stats([]),plans:[],signedIn:false,busy:false,loadError:'',profile:null,profileReady:false,profileError:'',avatarDraft:'',nicknameDraft:''},
- setPlans(plans){this.setData({plans:decorate(plans),stats:D.stats(plans)});},
- onShow(){return this.refresh();},
+ data:{mapGroups:[],mapMarkers:[],mapPoints:[],mapLatitude:30.27,mapLongitude:120.15,mapPage:0,mapPages:0,mapTotal:0,mapLocated:0,mapMissing:0,mapLoading:false,mapPhotoFailures:0,mapSelected:null,mapGroupRecords:[],mapError:'',contacts,hooks,stats:D.stats([]),plans:[],signedIn:false,busy:false,loadError:'',profile:null,profileReady:false,profileError:'',avatarDraft:'',nicknameDraft:''},
+ setPlans(plans){this.setData({plans:decorate(plans),stats:D.stats(plans)});this.buildMap();},
+ onShow(){const picked=S.state.pickedPlace,id=this._locatingId;if(picked&&id){delete S.state.pickedPlace;this._locatingId=null;return this.saveLocation(id,picked);}this._locatingId=null;return this.refresh();},
  async refresh(){
-  const signedIn=A.signedIn();
+  const signedIn=A.signedIn();this._mapPhotoCache=new Map();
   this.setData({signedIn,loadError:''});this.setPlans(signedIn?[]:S.plans());
   if(!signedIn){this.setData({profile:null,profileReady:false,profileError:'',avatarDraft:'',nicknameDraft:''});return;}
   return this.run(async()=>{
@@ -111,6 +112,49 @@ Page({
   if(!S.valid(p.place))return wx.showToast({title:'这条记录未填写地点',icon:'none'});
   S.choose(p.place);S.setDate(p.date);wx.switchTab({url:'/pages/home/index'});
  },
+ onUnload(){this._mapRun=(this._mapRun||0)+1;},
+ buildMap(){
+  const run=this._mapRun=(this._mapRun||0)+1,view=M.page(this.data.plans,this.data.mapPage);
+  this.setData({mapGroups:view.groups,mapMarkers:M.markers(view.groups),mapPoints:view.points,mapPage:view.page,mapPages:view.pages,mapTotal:view.total,mapLocated:view.located,mapMissing:view.missing,mapSelected:null,mapGroupRecords:[],mapError:'',mapPhotoFailures:0,mapLoading:view.groups.some(g=>g.photoId),...(view.center?{mapLatitude:view.center.latitude,mapLongitude:view.center.longitude}:{})});
+  this.hydrateMap(view.groups,run);
+ },
+ async mapPhoto(record){
+  if(!record||!(record.photoCount>0||record.photos&&record.photos.length))return '';
+  if(!this._mapPhotoCache)this._mapPhotoCache=new Map();
+  const cache=this._mapPhotoCache;
+  if(cache.has(record.id))return cache.get(record.id);
+  const photos=this.data.signedIn?(await A.request('plans','photos',{id:record.id})).photos:(S.plans().find(p=>p.id===record.id)||{}).photos||[];
+  const paths=await P.materialize(record.id,photos.slice(0,1));
+  if(paths[0])cache.set(record.id,paths[0]);return paths[0]||'';
+ },
+ async hydrateMap(groups,run){
+  // A small page and two workers avoid starting dozens of private image requests at once.
+  let cursor=0,failures=0;const filled=groups.map(g=>({...g}));
+  const worker=async()=>{while(cursor<filled.length&&run===this._mapRun){const i=cursor++,g=filled[i];if(!g.photoId)continue;try{g.photo=await this.mapPhoto(g.records.find(p=>p.id===g.photoId));if(!g.photo)g.photoError=true;}catch(_){g.photoError=true;}if(g.photoError)failures++;if(run!==this._mapRun)return;this.setData({mapGroups:filled.map(g=>({...g})),mapPhotoFailures:failures});}};
+  await Promise.all([worker(),worker()]);if(run===this._mapRun)this.setData({mapLoading:false});
+ },
+ mapPagePrevious(){this.setData({mapPage:this.data.mapPage-1});this.buildMap();},
+ mapPageNext(){this.setData({mapPage:this.data.mapPage+1});this.buildMap();},
+ mapRetry(){this._mapPhotoCache=new Map();this.buildMap();},
+ mapImageFailed(e){const id=Number(e.currentTarget.dataset.marker),groups=this.data.mapGroups.map(g=>g.id===id?{...g,photo:'',photoError:true}:g);this.setData({mapGroups:groups,mapPhotoFailures:groups.filter(g=>g.photoError).length});},
+ mapFailed(){this.setData({mapError:'地图加载失败，请检查网络后重试。出钓记录仍可在上方查看。'});},
+ mapFit(){const points=this.data.mapPoints;if(points.length&&wx.createMapContext)wx.createMapContext('trip-record-map',this).includePoints({points,padding:[70,70,70,70]});},
+ mapMarkerTap(e){const markerId=Number(e.detail&&e.detail.markerId||e.currentTarget&&e.currentTarget.dataset.marker);const group=this.data.mapGroups.find(g=>g.id===markerId);if(!group)return;this.setData({mapGroupRecords:group.records});return this.selectMapRecord(group.photoId||group.records[0].id);},
+ mapRecordTap(e){return this.selectMapRecord(e.currentTarget.dataset.id);},
+ async selectMapRecord(id){
+  const record=this.data.plans.find(p=>p.id===id);if(!record)return;const run=this._mapRun;
+  this.setData({mapSelected:{...record,photo:'',photoError:false}});
+  try{const photo=await this.mapPhoto(record);if(run===this._mapRun&&this.data.mapSelected&&this.data.mapSelected.id===id)this.setData({mapSelected:{...record,photo,photoError:record.photoCount>0&&!photo}});}catch(_){if(run===this._mapRun&&this.data.mapSelected&&this.data.mapSelected.id===id)this.setData({mapSelected:{...record,photo:'',photoError:true}});}
+ },
+ mapOpenRecord(){const p=this.data.mapSelected,index=p&&this.data.plans.findIndex(v=>v.id===p.id);if(index>=0)wx.pageScrollTo({selector:'#trip-record-'+index,duration:250});},
+ locateRecord(e){this._locatingId=e.currentTarget.dataset.id;delete S.state.pickedPlace;wx.navigateTo({url:'/pages/locations/index?pick=1'});},
+ saveLocation(id,picked){return this.run(async()=>{
+  const old=this.data.plans.find(p=>p.id===id);if(!old)return;
+  const place=schema.point({...picked,name:old.name||(old.place&&old.place.name)||picked.name});if(!place)throw Error('请选择有效地点');
+  if(this.data.signedIn)await A.request('plans','locate',{id,record:{place}});
+  else if(!S.write('wx-lc-plans',S.plans().map(p=>p.id===id?{...p,place,locationChanged:true}:p)))return;
+  this.setPlans(this.data.plans.map(p=>p.id===id?{...p,place,locationChanged:true}:p));wx.showToast({title:'记录定位已更新'});
+ });},
  async photos(e){
   const id=e.currentTarget.dataset.id,p=this.data.plans.find(p=>p.id===id);if(!p)return;
   return this.run(async()=>{

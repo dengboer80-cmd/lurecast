@@ -105,3 +105,11 @@ test('cloud date-only records and private photo retrieval work independently of 
  assert.ok((await call({kind:'plans',operation:'add',record:{...record,entryId:'trip-invalid-date',date:'2026-02-30'}},'a')).error);
  await call({kind:'plans',operation:'remove',id:'trip-with-photos'},'a');assert.ok((await call({kind:'plans',operation:'photos',id:'trip-with-photos'},'a')).error);
 });
+
+test('adding a map location to a date-only entry preserves its private owner and stable record ID',async()=>{
+ const call=createRecords(database()),record={entryId:'trip-map-location',date:'2026-11-27'};
+ assert.ok((await call({kind:'plans',operation:'add',record},'a')).ok);
+ assert.ok((await call({kind:'plans',operation:'locate',id:record.entryId,record:{place}},'b')).error);
+ assert.ok((await call({kind:'plans',operation:'locate',id:record.entryId,record:{place}},'a')).ok);
+ const saved=(await call({kind:'plans',operation:'list'},'a')).items[0];assert.equal(saved.id,record.entryId);assert.equal(saved.place.lat,place.lat);assert.equal(saved.date,record.date);
+});

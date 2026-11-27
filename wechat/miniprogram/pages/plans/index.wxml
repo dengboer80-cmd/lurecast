@@ -21,8 +21,8 @@
 <button class="primary" bindtap="record" disabled="{{busy}}">＋ 记录出钓／添加计划</button><view class="card"><view>我的实钓记录</view><view class="green sub">已复盘 {{stats.count}} 次 · 有口 {{stats.contacts}} 次 · 有中鱼 {{stats.caught}} 次</view><view class="sub">未确认鱼口 {{stats.unknown}} 次 · 累计 {{stats.hours}} 小时 · {{stats.note}}</view><view class="sub" wx:for="{{stats.groups}}" wx:key="key">{{item.name}} · {{item.fish}}：{{item.count}}次记录，有口{{item.contacts}}次，{{item.hours}}小时</view></view>
 <view wx:if="{{loadError}}" class="sub">{{loadError}}<button bindtap="refresh">重新加载</button></view>
 <view wx:if="{{!busy && !loadError && !plans.length}}" class="empty">暂无出钓计划，请在首页选择地点和日期后添加。</view>
-<view class="card plan-card" wx:for="{{plans}}" wx:key="id"><view class="plan-place">{{item.displayName}}</view><view class="sub plan-date">{{item.date}} {{item.time}} · {{item.future?'出钓计划':'出钓记录'}}</view><view wx:if="{{item.review}}" class="sub">目标鱼：{{item.review.targetName||'未填目标鱼'}} {{item.review.fishType}} · {{item.duration}}{{item.duration==='未填'?'':'小时'}} · {{item.review.contact==='yes'?'有口':item.review.contact==='no'?'无口':'鱼口未确认'}} · {{item.review.hooked===true||item.review.caught>0?'有中鱼':item.review.hooked===false?'未中鱼':'中鱼情况未填'}}<view>主要饵：{{item.review.bait||'未填'}}</view></view><view wx:if="{{item.weather}}" class="sub">记录天气：{{item.weather.summary||'未获取'}}<view wx:if="{{item.weather.observed}}">现场补充：{{item.weather.observed}}</view><view>{{item.weather.source==='forecast'?'所选时段预报快照，非实测':item.weather.source==='manual'?'用户现场填写':'当时数据未获取'}} · {{item.weather.date}} {{item.weather.time}}</view></view>
-<button wx:if="{{item.photoCount}}" bindtap="photos" data-id="{{item.id}}" disabled="{{busy}}">查看鱼获图片（{{item.photoCount}}张）</button><view wx:if="{{item.snapshot}}" class="snapshot"><view class="label">加入计划时的推荐（不会随预报刷新）</view><view class="sub">{{item.snapshot.fish}} · {{item.snapshot.score}}分 · {{item.snapshot.window}}</view><view class="sub">{{item.snapshot.weatherSummary}}</view><view class="sub">{{item.snapshot.bait}} · {{item.snapshot.confirmed?'当时已确认钓点鱼种':'当时鱼种未确认'}}</view></view>
+<view class="card plan-card" id="trip-record-{{index}}" wx:for="{{plans}}" wx:key="id"><view class="plan-place">{{item.displayName}}</view><view class="sub plan-date">{{item.date}} {{item.time}} · {{item.future?'出钓计划':'出钓记录'}}</view><view wx:if="{{item.review}}" class="sub">目标鱼：{{item.review.targetName||'未填目标鱼'}} {{item.review.fishType}} · {{item.duration}}{{item.duration==='未填'?'':'小时'}} · {{item.review.contact==='yes'?'有口':item.review.contact==='no'?'无口':'鱼口未确认'}} · {{item.review.hooked===true||item.review.caught>0?'有中鱼':item.review.hooked===false?'未中鱼':'中鱼情况未填'}}<view>主要饵：{{item.review.bait||'未填'}}</view></view><view wx:if="{{item.weather}}" class="sub">记录天气：{{item.weather.summary||'未获取'}}<view wx:if="{{item.weather.observed}}">现场补充：{{item.weather.observed}}</view><view>{{item.weather.source==='forecast'?'所选时段预报快照，非实测':item.weather.source==='manual'?'用户现场填写':'当时数据未获取'}} · {{item.weather.date}} {{item.weather.time}}</view></view>
+<button wx:if="{{item.photoCount}}" bindtap="photos" data-id="{{item.id}}" disabled="{{busy}}">查看鱼获图片（{{item.photoCount}}张）</button><view wx:if="{{item.locationChanged && (item.snapshot || item.weather.source==='forecast')}}" class="sub">定位已更新，原天气和推荐快照仍对应修改前的地点。</view><view wx:if="{{item.snapshot}}" class="snapshot"><view class="label">加入计划时的推荐（不会随预报刷新）</view><view class="sub">{{item.snapshot.fish}} · {{item.snapshot.score}}分 · {{item.snapshot.window}}</view><view class="sub">{{item.snapshot.weatherSummary}}</view><view class="sub">{{item.snapshot.bait}} · {{item.snapshot.confirmed?'当时已确认钓点鱼种':'当时鱼种未确认'}}</view></view>
 <button bindtap="toggleReview" data-id="{{item.id}}">{{item.review?'查看／修改出钓复盘':'出钓结束 · 30秒复盘'}}</button>
 <view wx:if="{{item.reviewOpen}}" class="review-form">
  <view class="label">本次目标鱼</view><picker range="{{item.reviewNames}}" value="{{item.reviewDraft.targetIndex}}" data-id="{{item.id}}" data-field="targetIndex" bindchange="reviewInput"><view class="picker">{{item.reviewNames[item.reviewDraft.targetIndex]}}</view></picker>
@@ -33,4 +33,34 @@
  <textarea class="input" value="{{item.reviewDraft.note}}" data-id="{{item.id}}" data-field="note" bindinput="reviewInput" maxlength="300" placeholder="可选：水色、水位、有效操作、没口原因"/>
  <view class="sub">天气与地点沿用本计划；推荐快照是出发前参考，不是现场实测。空军记录同样有价值。</view>
  <button class="primary" disabled="{{busy}}" data-id="{{item.id}}" bindtap="saveReview">保存复盘</button>
-</view><view class="label">出发时间</view><picker mode="time" value="{{item.time}}" data-id="{{item.id}}" data-field="time" bindchange="edit"><view class="picker">{{item.time}}</view></picker><textarea class="input" value="{{item.note}}" data-id="{{item.id}}" data-field="note" maxlength="300" placeholder="出钓备注" bindinput="edit"/><button class="primary" disabled="{{busy}}" bindtap="save" data-id="{{item.id}}">保存计划</button><view class="row"><button bindtap="weather" data-id="{{item.id}}">查看天气</button><button disabled="{{busy}}" bindtap="remove" data-id="{{item.id}}">移除</button></view></view><button bindtap="about">数据与隐私</button></view>
+</view><view class="label">出发时间</view><picker mode="time" value="{{item.time}}" data-id="{{item.id}}" data-field="time" bindchange="edit"><view class="picker">{{item.time}}</view></picker><textarea class="input" value="{{item.note}}" data-id="{{item.id}}" data-field="note" maxlength="300" placeholder="出钓备注" bindinput="edit"/><button class="primary" disabled="{{busy}}" bindtap="save" data-id="{{item.id}}">保存计划</button><view class="row"><button bindtap="weather" data-id="{{item.id}}">查看天气</button><button bindtap="locateRecord" data-id="{{item.id}}" disabled="{{busy}}">{{item.place?'更换定位':'补充定位'}}</button><button disabled="{{busy}}" bindtap="remove" data-id="{{item.id}}">移除</button></view></view>
+<view class="trip-map-section">
+ <view class="section-heading"><view class="section-title">我的出钓地图</view><button class="text-button" bindtap="mapFit">查看全部标点 ↗</button></view>
+ <view class="sub">{{mapLocated}}条有定位记录 · {{mapTotal}}处地点<text wx:if="{{mapMissing}}"> · {{mapMissing}}条未填定位</text></view>
+ <view wx:if="{{mapTotal}}" class="trip-map-shell">
+  <map id="trip-record-map" class="trip-record-map" latitude="{{mapLatitude}}" longitude="{{mapLongitude}}" scale="12" markers="{{mapMarkers}}" include-points="{{mapPoints}}" show-location="{{false}}" enable-zoom="{{true}}" enable-scroll="{{true}}" bindmarkertap="mapMarkerTap" bindcallouttap="mapMarkerTap" binderror="mapFailed">
+   <cover-view slot="callout">
+    <cover-view wx:for="{{mapGroups}}" wx:key="key" marker-id="{{item.id}}" class="map-photo-callout" bindtap="mapMarkerTap" data-marker="{{item.id}}">
+     <cover-image wx:if="{{item.photo}}" class="map-catch-thumb" src="{{item.photo}}" binderror="mapImageFailed" data-marker="{{item.id}}"/>
+     <cover-view wx:else class="map-catch-empty">{{item.photoError?'图片未加载':item.photoId?'加载中':'无照片'}}</cover-view>
+     <cover-view class="map-callout-name">{{item.name}}</cover-view><cover-view wx:if="{{item.count>1}}" class="map-callout-count">{{item.count}}次</cover-view>
+    </cover-view>
+   </cover-view>
+  </map>
+ </view>
+ <view wx:else class="card sub">还没有有定位的记录。可在上方记录中点“补充定位”，上传鱼获后即可显示图片标点。</view>
+ <view class="sub" wx:if="{{mapLoading}}">正在加载你的鱼获图片…</view>
+ <view class="sub" wx:if="{{mapPhotoFailures}}">{{mapPhotoFailures}}处标点的图片暂未加载，记录已保留。<button bindtap="mapRetry">重新加载图片</button></view>
+ <view class="sub" wx:if="{{mapError}}">{{mapError}}<button bindtap="mapRetry">重试地图</button></view>
+ <view class="pager" wx:if="{{mapPages>1}}"><button disabled="{{mapPage===0}}" bindtap="mapPagePrevious">上一组</button><text>{{mapPage+1}}/{{mapPages}}</text><button disabled="{{mapPage+1>=mapPages}}" bindtap="mapPageNext">下一组</button></view>
+ <view class="sub">点图片标点查看记录；同一位置的多次出钓合并显示，点击后可逐条选择。每页显示12处地点，未填写地点的记录不会生成虚假标点。搜索城市得到的位置可能仅到城市或区县级。</view>
+ <scroll-view wx:if="{{mapGroupRecords.length>1}}" scroll-x class="map-record-options"><button wx:for="{{mapGroupRecords}}" wx:key="id" bindtap="mapRecordTap" data-id="{{item.id}}">{{item.date}} {{item.time}} · {{item.review.targetName||'未填目标鱼'}}</button></scroll-view>
+ <view wx:if="{{mapSelected}}" class="card map-record-detail">
+  <image wx:if="{{mapSelected.photo}}" class="map-detail-photo" src="{{mapSelected.photo}}" mode="aspectFill" bindtap="photos" data-id="{{mapSelected.id}}"/>
+  <view class="green small">{{mapSelected.future?'出钓计划':'出钓记录'}} · {{mapSelected.date}} {{mapSelected.time}}</view>
+  <view class="plan-place">{{mapSelected.displayName}}</view><view class="sub">{{mapSelected.review.targetName||'未填目标鱼'}} · {{mapSelected.duration}}{{mapSelected.duration==='未填'?'时长':'小时'}}</view>
+  <view wx:if="{{mapSelected.photoError}}" class="sub">图片暂未加载，请重试。</view><button class="primary" bindtap="mapOpenRecord">查看／编辑这条记录</button>
+ </view>
+ <view class="sub small">地图仅展示当前账号或本机的记录。底图由腾讯地图提供，查看地图时会加载地图服务。</view>
+</view>
+<button bindtap="about">数据与隐私</button></view>

@@ -9,3 +9,9 @@
 .plan-date { margin: 8rpx 0 24rpx; color: #c5f765; }
 .plan-card .row button { flex: 1; min-width: 0; }
 .plan-card textarea { min-height: 150rpx; }
+
+.trip-map-section{margin-top:48rpx}.trip-map-shell{overflow:hidden;border:1rpx solid #38483d;border-radius:30rpx;margin:20rpx 0}.trip-record-map{width:100%;height:680rpx}
+.map-photo-callout{display:flex;align-items:center;max-width:230px;padding:6px;background:#101813;border:1px solid #c5f765;border-radius:22px;overflow:hidden}
+.map-catch-thumb{width:44px;height:44px;border-radius:50%;flex-shrink:0}.map-catch-empty{width:44px;height:44px;line-height:44px;text-align:center;font-size:10px;background:#283128;color:#c5f765;border-radius:50%}
+.map-callout-name{max-width:100px;margin:0 8px;font-size:12px;line-height:24px;color:#f1f6f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.map-callout-count{font-size:11px;line-height:24px;color:#c5f765;margin-right:6px}
+.map-record-options{white-space:nowrap;width:100%}.map-record-options button{display:inline-block;font-size:22rpx;margin-right:12rpx;min-height:65rpx}.map-detail-photo{display:block;width:100%;height:300rpx;border-radius:22rpx;margin-bottom:20rpx}.plan-card .row{flex-wrap:wrap}

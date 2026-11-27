@@ -75,6 +75,10 @@ function createRecords(db){
     const point=place(record);if(!point)return invalid('钓点或已知鱼种无效');
     const result=await table.where({_id:key,owner,kind}).update({data:{record:{...point,id}}});
     if(!result.stats.updated){const existing=await table.where({_id:key,owner,kind}).limit(1).get();if(!existing.data.length)return invalid('钓点已移除，请刷新');}
+   }else if(operation==='locate'&&kind==='plans'){
+    const point=place(record.place);if(!point)return invalid('请选择有效地点');
+    const result=await table.where({_id:key,owner,kind}).update({data:{'record.place':point,'record.locationChanged':true}});
+    if(!result.stats.updated){const existing=await table.where({_id:key,owner,kind}).limit(1).get();if(!existing.data.length)return invalid('记录已移除，请刷新');}
    }else if(operation==='review'&&kind==='plans'){
     const review=schema.review(record);
     if(!review)return invalid('请填写有效信息；时长应大于0且不超过24小时，中鱼与无口不能同时选择');
